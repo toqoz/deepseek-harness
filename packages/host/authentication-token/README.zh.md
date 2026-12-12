@@ -43,6 +43,8 @@ kind: "package-reference"
 
 打开有效的启动网址会签发浏览器 Cookie，有效期从此刻起算 `cookieMaxAgeDays` 天。Token 读取名称匹配的第一个 Cookie。如果它对当前 authority 和监听协议有效，Token 就为这份登录续期，否则开启一次独立登录。每份登录首次认证时都取得自己的 Peer，包括只提供请求头的情况。提供请求头和中止信号的请求持有 Peer，直到信号中止。并发请求和打开的连接会继续持有这个 Peer，Cookie 续期后也能复用。Device Hub 挂载或重载时，Token 重新登记活跃的 Peer，已打开的标签页可以继续在原有 WebSocket 上报 presence。
 
+已安装的应用没有地址栏，因此没有 Cookie 的浏览器原本只会收到一个拒绝。被拒绝的索引导航（`/` 或 `/index.html`）改由 `webserver/deny` 返回一个独立页面：一份固定的文档，不加载任何外部资源，并带有一个接受 `dsh web` 打印的 URL 的输入框。页面会自行重载一次，使浏览器持有但未随该导航发送的 Cookie 仍能完成认证。
+
 Token 从签名 Cookie 读取原始登录时间并登记到 Device Hub。续期保留该时间。签发时缺少登录时间的 Cookie 对应的时间仍为未知。Token 交换成功后，支持上报的浏览器可在后续请求中提供设备型号、操作系统版本和完整的浏览器版本。Device Hub 读取通过认证的请求中的 Client Hints 和 User-Agent。Token 用这些信息更新同一份登录对应的设备信息。
 
 `/connect` 声明匿名路由准入：Connection 检查来源，handler 随后验证启动 Token、创建 API Peer，并在 v2 Cookie 中签入其 ID。有效 v2 Cookie 通过同一 Provider 认证页面与 API 请求。Peer 的 principal 与 RemoteAccess 决定权限，不区分页面/API purpose 等级。Token 限制每个 API Peer 只有一条 `/api/remote.mux` Socket；重复关联返回409，不撤销首条连接。该 Socket 关闭时先同步撤销凭据，再释放 Peer；后续使用该 Cookie 的请求被拒绝。其他升级路由（包括 Inspector CDP）不认领该 Peer，也不在关闭时撤销它。
